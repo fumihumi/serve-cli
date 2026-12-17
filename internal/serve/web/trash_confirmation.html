@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ゴミ箱へ移動 · Serve</title>
+  <style>
+    :root { color-scheme: light dark; font: 15px/1.55 system-ui, sans-serif; }
+    body { margin: 0; padding: 24px; color: CanvasText; background: Canvas; }
+    h1 { font-size: 20px; margin: 0 0 10px; }
+    p { margin: 0 0 16px; }
+    .path { overflow-wrap: anywhere; padding: 12px; border-radius: 8px; background: Field; border: 1px solid GrayText; }
+    footer { display: flex; justify-content: end; flex-wrap: wrap; gap: 8px; }
+    button { font: inherit; border-radius: 6px; padding: 6px 12px; border: 1px solid GrayText; cursor: pointer; }
+    #confirm { background: #a72335; color: white; border-color: #a72335; }
+    button:disabled { opacity: .65; cursor: wait; }
+  </style>
+  <script src="/trash-confirmation.js" defer></script>
+</head>
+<body data-return-origin="{{.Origin}}" data-token="{{.Token}}" data-error="{{.Error}}">
+  {{if .Error}}
+  <h1>ゴミ箱へ移動できません</h1>
+  <p role="alert">{{.Error}}</p>
+  <footer><button id="cancel" type="button" autofocus>閉じる</button></footer>
+  {{else}}
+  <h1>元ファイルをゴミ箱へ移動しますか？</h1>
+  <p class="path">{{.Filename}}</p>
+  <p>このファイルと、リンク経由で公開した子ページの公開を解除します。</p>
+  <p id="status" role="status" hidden></p>
+  <footer>
+    <button id="cancel" type="button" autofocus>キャンセル</button>
+    <button id="confirm" type="button">ゴミ箱へ移動</button>
+  </footer>
+  {{end}}
+</body>
+</html>

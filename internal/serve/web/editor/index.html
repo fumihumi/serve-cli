@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/__serve/favicon.svg">
+<title>serve · Editor</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;background:#1e222a;color:#dce3ee;--line:#373d49;--muted:#acb7c9;--active:#34445e;font:13px system-ui}
+body.light{background:#f6f8fb;color:#263346;--line:#dce1ea;--muted:#57667b;--active:#dbe8ff}
+header,footer,nav{display:flex;align-items:center;gap:5px}
+header,footer{padding:9px 14px;border-bottom:1px solid var(--line)}
+footer{border-top:1px solid var(--line);padding:6px 14px;color:var(--muted);font-size:12px}
+#file,#status{flex:1;min-width:0}
+#file{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+#file-name{display:block;overflow:hidden;text-overflow:ellipsis}
+#file-name[hidden]{display:none}
+#file-rename{width:100%;padding:4px 6px;border:1px solid #568aee;border-radius:5px;background:transparent;color:inherit;font:inherit}
+#file-menu{position:fixed;inset:auto;margin:0;padding:4px;border:1px solid var(--line);border-radius:8px;background:#242a35;color:inherit}
+body.light #file-menu{background:#f6f8fb}
+nav{padding:0 12px;border-inline:1px solid var(--line);margin-inline:6px}
+button{font:inherit;color:inherit;background:none;border:0;border-radius:6px;padding:6px 10px;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:var(--active)}
+#save{background:#96c2ff;color:#142847;font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+main{display:flex;min-width:0;min-height:0;--editor-share:50;--divider-size:9px}
+#source{overflow:hidden}
+#source,iframe{flex:1 1 0;min-width:0;min-height:0;background:white;border:none}
+main.split #source{flex-grow:var(--editor-share)}
+main.split iframe{flex-grow:calc(100 - var(--editor-share))}
+#splitter{flex:0 0 var(--divider-size);position:relative;cursor:col-resize;touch-action:none;outline:none}
+#splitter::before{content:'';position:absolute;inset:0 calc((var(--divider-size) - 1px)/2);background:var(--line)}
+#splitter:is(:hover,:focus-visible)::before,main.resizing #splitter::before{background:#568aee;inset:0 2px}
+main.resizing{cursor:col-resize;user-select:none}
+main.resizing iframe{pointer-events:none}
+.cm-editor{height:100%;font:14px/1.6 Menlo,monospace}
+.cm-scroller{overflow:auto}
+#status.error{color:#e97754}
+@media(max-width:760px){
+  header{flex-wrap:wrap}#file{flex-basis:65%}main{flex-direction:column}
+  #splitter,main.resizing{cursor:row-resize}
+  #splitter::before{inset:calc((var(--divider-size) - 1px)/2) 0}
+  #splitter:is(:hover,:focus-visible)::before,main.resizing #splitter::before{inset:2px 0}
+  nav{padding:0;margin:0}button{padding:5px}
+}
+#updated{position:fixed;bottom:42px;right:22px;padding:10px 16px;border-radius:9px;background:#203931;color:#adf3d0;box-shadow:0 4px 18px #0003;pointer-events:none}
+</style>
+<header>
+<button id="back" title="通常表示に戻る（Esc を2回）">← serve</button>
+<div id="file">
+  <span id="file-name" tabindex="0"></span>
+  <input id="file-rename" type="text" aria-label="新しいファイル名" spellcheck="false" hidden>
+</div>
+<nav><button data-mode="edit">Edit</button><button data-mode="split">Split</button><button data-mode="preview">Preview</button></nav>
+<button id="vscode" title="ディスク上のファイルを VS Code で開く">VS Code ↗</button>
+<button id="save" disabled>保存 ⌘S</button>
+</header>
+<div id="file-menu" popover="auto"><button id="rename" type="button">名前を変更</button></div>
+<main>
+  <section id="source"></section>
+  <div id="splitter" role="separator" tabindex="0" aria-label="エディターのサイズ" aria-controls="source" aria-orientation="vertical" aria-valuemin="20" aria-valuemax="80" aria-valuenow="50" hidden></div>
+  <iframe sandbox="allow-same-origin" title="プレビュー"></iframe>
+</main>
+<footer><span id="status" role="status">読み込み中…</span><span id="position"></span></footer>
+<div id="updated" role="status" hidden></div>
+<script src="/editor.js"></script>
+</html>

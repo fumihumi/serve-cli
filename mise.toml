@@ -1,0 +1,19 @@
+[settings]
+idiomatic_version_file_enable_tools = ["go"]
+
+[tasks.build]
+description = "Build bin/serve"
+run = "go build -o bin/serve ."
+
+[tasks.test]
+description = "Run all Go tests with the race detector"
+run = "go test -race ./..."
+
+[tasks.install]
+description = "Install serve with go install"
+run = "go install ."
+
+[tasks.editor]
+description = "Rebuild the embedded editor bundle with npm"
+dir = "internal/serve/web/editor"
+run = ["npm ci", "npm run build"]

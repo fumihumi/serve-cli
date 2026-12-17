@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>serve</title>
+  <linearGradient id="blue" x2=".6" y2="1">
+    <stop stop-color="#368aff"/>
+    <stop offset="1" stop-color="#2449ce"/>
+  </linearGradient>
+  <rect y="2" width="32" height="28" rx="6" fill="url(#blue)"/>
+  <path fill="#83e4ff" d="M0 10V8a6 6 0 0 1 6-6h20a6 6 0 0 1 6 6v2Z"/>
+  <g fill="#153b89">
+    <circle cx="6" cy="6" r="1.7"/>
+    <circle cx="11" cy="6" r="1.7"/>
+  </g>
+  <path d="M11 25 22 14m-10 0h10v10" fill="none" stroke="white" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

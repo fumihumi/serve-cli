@@ -1,0 +1,78 @@
+# serve
+
+`serve` is a macOS CLI for previewing local HTML, Markdown, JSON, and CSV files in your browser. It starts one background server and adds files or directories to it as you go.
+
+## Install
+
+Requires Go 1.27.5 or later.
+
+```sh
+go install github.com/fumihumi/serve@latest
+serve --help
+```
+
+Add `GOBIN` to your `PATH`. If `GOBIN` is unset, Go installs to `$(go env GOPATH)/bin`, usually `~/go/bin`.
+
+## What it can do
+
+```sh
+serve report.html
+serve notes.md
+serve notes.md --web
+serve docs/ --as docs
+serve status
+serve reload
+serve restart
+serve stop docs --only json
+serve stop
+```
+
+By default, `serve` opens your browser only when it starts the server. Use `--no-open` to skip that step or `--web` to open a preview even when the server is already running. If the file is already registered, `--web` opens its existing URL.
+
+- **Preview four formats.** Open HTML, render GitHub Flavored Markdown, inspect formatted JSON, and browse CSV as a table.
+- **Browse and watch directories.** Search registered files from the browser and watch directories for additions and removals. Use `--only` or `--ignore` to filter which files are registered.
+- **Edit in the browser.** Drag the divider to resize the editor and preview panes. Save changes to disk or right-click a filename in the preview header or sidebar to rename the file on disk.
+- **Refresh previews.** Open previews reload automatically when their source files change. Use `serve reload` to refresh all open tabs or `serve restart` to restart the server and restore the session.
+
+The portal defaults to `http://localhost:8787/`. The server listens on loopback, and HTML can run JavaScript. Preview files you trust.
+
+## Preview shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| ⌘K or Ctrl+K | Search for a file, then press Enter to open it |
+| ⌘E or Ctrl+E | Edit the current file |
+| ⌘F or Ctrl+F | Focus the sidebar filter |
+| Ctrl+B | Toggle the sidebar |
+
+The sidebar filter searches filenames and URL paths. Use `^` for a prefix, `!` to exclude a term, commas for AND, and spaces for OR. For example, `^report,!draft` finds names or paths starting with `report` that exclude `draft`. Use `report notes` to match either term.
+
+## Watch matching files
+
+To watch a subset of a directory, start with a quoted glob. For example, watch Markdown files under the URL prefix `docs`, then add CSV files to the same watch. Quotes keep the shell from expanding the patterns.
+
+```sh
+serve 'docs/*.md' --as docs
+serve watch docs '*.csv'
+serve watch status docs
+serve watch edit docs
+```
+
+Use `serve watch edit` to change or remove patterns. Omit the prefix from `watch status` or `watch edit` to work with all watches.
+
+## Development
+
+From the repository root, build and test with Go.
+
+```sh
+go build -o bin/serve .
+go test -race ./...
+```
+
+The editor bundle is checked in. Rebuild it with Node.js and npm after changing the editor source.
+
+```sh
+cd internal/serve/web/editor
+npm ci
+npm run build
+```

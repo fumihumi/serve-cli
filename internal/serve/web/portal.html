@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ja" data-serve-portal>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>serve — ポータル</title>
+  <style>
+    :root { color-scheme: dark; --background: #101319; --text: #e5eaf2; --muted: #a5b1c2; }
+    :root[data-serve-theme="light"] { color-scheme: light; --background: #fff; --text: #182230; --muted: #64748b; }
+    body { margin: 0; background: var(--background); color: var(--text); font: 16px/1.8 system-ui, sans-serif; }
+    main { min-height: 100svh; box-sizing: border-box; display: grid; align-content: center; padding: 64px clamp(24px, 6vw, 80px); }
+    .brand { margin: 0 0 12px; color: var(--muted); font-size: 14px; letter-spacing: .12em; }
+    h1 { margin: 0 0 16px; font-size: clamp(24px, 3vw, 36px); line-height: 1.4; }
+    p { margin: 0; color: var(--muted); }
+    .hint { margin-top: 32px; font-size: 13px; }
+    kbd { border: 1px solid currentColor; border-radius: 4px; padding: 2px 6px; font: inherit; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="brand">serve</p>
+    <h1>ページを選択してください</h1>
+    <p>左のサイドバーから HTML / Markdown / JSON / CSV を開けます。</p>
+    <p class="hint"><kbd>Ctrl+B</kbd> でサイドバーを開閉</p>
+  </main>
+</body>
+</html>
