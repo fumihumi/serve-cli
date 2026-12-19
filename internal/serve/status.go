@@ -40,6 +40,7 @@ type jsonWatch struct {
 	RootFilesStopped bool     `json:"root_files_stopped,omitempty"`
 }
 type jsonStatus struct {
+	Cached      bool        `json:"cached,omitempty"`
 	Running     bool        `json:"running"`
 	PID         int         `json:"pid"`
 	Port        int         `json:"port"`
@@ -209,6 +210,31 @@ func statusWatches(s status) []jsonWatch {
 	return watches
 }
 
+func cachedStatus(session *cachedSession) status {
+	cfg := session.Config
+	s := status{Port: cfg.Port, ExitOnClose: cfg.ExitOnClose, Idle: cfg.Idle.String(), Mounts: session.Mounts, Pages: session.Pages}
+	for i := range s.Pages {
+		s.Pages[i].State = "保存済み"
+		s.Pages[i].Tabs = 0
+	}
+	sort.Slice(s.Pages, func(i, j int) bool { return s.Pages[i].Route < s.Pages[j].Route })
+	return s
+}
+
+func printCachedStatus(w io.Writer, s status) {
+	fmt.Fprintf(w, "停止中（保存済みセッション、ポート %d）\n", s.Port)
+	fmt.Fprintf(w, "保存時のファイル（%d 件）\n", len(s.Pages))
+	for _, g := range groupStatus(s) {
+		fmt.Fprintf(w, "\n%s  %s\n", g.Prefix, g.Source)
+		for _, p := range g.Pages {
+			fmt.Fprintf(w, "    %s  %s\n", p.Path, p.URL)
+		}
+	}
+	fmt.Fprintln(w)
+	printWatches(w, statusWatches(s))
+	fmt.Fprintf(w, "\n復元: serve restore -p %d\n", s.Port)
+}
+
 func printStatus(w io.Writer, s status, search ...string) {
 	query := ""
 	if len(search) > 0 {
@@ -276,8 +302,11 @@ func printWatches(w io.Writer, watches []jsonWatch) {
 	}
 }
 func printStatusJSON(s status, running bool) error {
-	out := jsonStatus{Running: running, PID: s.PID, Port: s.Port, ExitOnClose: s.ExitOnClose, Idle: s.Idle, Groups: make([]jsonGroup, 0), Pages: make([]jsonPage, 0, len(s.Pages)), Watches: statusWatches(s)}
+	out := jsonStatus{Cached: !running && len(s.Mounts) > 0, Running: running, PID: s.PID, Port: s.Port, ExitOnClose: s.ExitOnClose, Idle: s.Idle, Groups: make([]jsonGroup, 0), Pages: make([]jsonPage, 0, len(s.Pages)), Watches: statusWatches(s)}
 	for _, g := range groupStatus(s) {
+		if !running {
+			g.StopCommand = ""
+		}
 		out.Groups = append(out.Groups, g.jsonGroup)
 	}
 	for _, p := range s.Pages {

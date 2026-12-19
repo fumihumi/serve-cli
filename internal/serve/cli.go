@@ -204,21 +204,34 @@ Options:`)
 			}
 		}
 		var s status
-		if err := call(client, "GET", "/status", nil, &s); err != nil {
-			if unavailable(err) {
+		err = call(client, "GET", "/status", nil, &s)
+		running := err == nil
+		if !running {
+			if !unavailable(err) {
+				return err
+			}
+			session, err := readSession(dir, *port)
+			if err != nil {
+				return err
+			}
+			if session == nil {
 				if *asJSON {
 					return printStatusJSON(status{Port: *port}, false)
 				}
 				fmt.Println("停止中")
 				return nil
 			}
-			return err
+			s = cachedStatus(session)
 		}
 		if prefix != "" {
 			s = filterStatusGroup(s, prefix)
 		}
 		if *asJSON {
-			return printStatusJSON(filterStatus(s, *grep), true)
+			return printStatusJSON(filterStatus(s, *grep), running)
+		}
+		if !running {
+			printCachedStatus(os.Stdout, filterStatus(s, *grep))
+			return nil
 		}
 		printStatus(os.Stdout, s, *grep)
 		return nil

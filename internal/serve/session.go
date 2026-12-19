@@ -61,22 +61,33 @@ func (s *server) writeSessionLocked() error {
 	return os.Rename(f.Name(), filepath.Join(s.sessionDir, "session.json"))
 }
 
-func restoreCached(dir string, client *http.Client, port int) error {
-	filename := filepath.Join(dir, "session.json")
-	data, err := os.ReadFile(filename)
+func readSession(dir string, port int) (*cachedSession, error) {
+	data, err := os.ReadFile(filepath.Join(dir, "session.json"))
 	if os.IsNotExist(err) {
-		return fmt.Errorf("復元できるセッションがありません（ポート %d）", port)
+		return nil, nil
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var state cachedSession
 	if err = json.Unmarshal(data, &state); err != nil {
-		return fmt.Errorf("セッションの読み込み失敗: %w", err)
+		return nil, fmt.Errorf("セッションの読み込み失敗: %w", err)
 	}
 	if state.Config.Port != port || state.Config.Idle <= 0 {
-		return fmt.Errorf("保存されたサーバー設定が不正です")
+		return nil, fmt.Errorf("保存されたサーバー設定が不正です")
 	}
+	return &state, nil
+}
+
+func restoreCached(dir string, client *http.Client, port int) error {
+	state, err := readSession(dir, port)
+	if err != nil {
+		return err
+	}
+	if state == nil {
+		return fmt.Errorf("復元できるセッションがありません（ポート %d）", port)
+	}
+	filename := filepath.Join(dir, "session.json")
 	pruneRestartState(&state.restartState)
 	if len(state.Mounts) == 0 {
 		return fmt.Errorf("復元できるファイルまたは監視ディレクトリがありません")

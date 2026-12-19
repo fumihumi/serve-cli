@@ -190,7 +190,7 @@ func TestCLI(t *testing.T) {
 			t.Fatal(err)
 		}
 		for i := 0; i < 100; i++ {
-			if out, err := cli("status"); err == nil && out == "停止中" {
+			if out, err := cli("status"); err == nil && strings.HasPrefix(out, "停止中") {
 				break
 			}
 			time.Sleep(20 * time.Millisecond)
@@ -216,7 +216,14 @@ func TestCLI(t *testing.T) {
 		t.Fatalf("fresh session did not replace cache: %+v %v", recovered, err)
 	}
 	must("stop")
-	if got := must("status"); got != "停止中" {
+	if got := must("status"); !strings.HasPrefix(got, "停止中") || !strings.Contains(got, u) || !strings.Contains(got, fmt.Sprintf("serve restore -p %d", port)) {
+		t.Fatal(got)
+	}
+	var cached jsonStatus
+	if err := json.Unmarshal([]byte(must("status", "--json", "--grep", "a.html")), &cached); err != nil || cached.Running || !cached.Cached || len(cached.Pages) != 1 || cached.Pages[0].URL != u {
+		t.Fatalf("cached status: %+v %v", cached, err)
+	}
+	if got := must("status", "--grep", "absent"); strings.Contains(got, u) {
 		t.Fatal(got)
 	}
 	docs := filepath.Join(dir, "docs")
@@ -580,13 +587,13 @@ func TestCLI(t *testing.T) {
 		t.Fatalf("restart lost auto-exit configuration: %+v %v", autoRestarted, err)
 	}
 	_ = res.Body.Close()
-	if got := must("status"); got == "停止中" {
+	if got := must("status"); strings.HasPrefix(got, "停止中") {
 		t.Fatal("stopped without grace period")
 	}
 	deadline := time.Now().Add(4 * time.Second)
 	for {
 		out, err := cli("status")
-		if err == nil && out == "停止中" {
+		if err == nil && strings.HasPrefix(out, "停止中") {
 			break
 		}
 		if time.Now().After(deadline) {
