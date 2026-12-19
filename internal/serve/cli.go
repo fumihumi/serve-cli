@@ -67,6 +67,7 @@ Usage:
   serve [options] <input...> [--as <prefix>]
   serve status [prefix] [--json] [--grep <text>]
   serve reload                    Reload all open tabs
+  serve restore                   Restore the last saved session
   serve restart                   Restart and restore the session
   serve stop [URL path | --id <id>]
   serve stop <folder> --only <formats>
@@ -189,8 +190,8 @@ Options:`)
 	switch arg {
 	case "watch":
 		return runWatch(client, remaining[1:], *asJSON)
-	case "restart":
-		return restartServer(dir, client)
+	case "restart", "restore":
+		return recoverServer(dir, client, *port, arg == "restore")
 	case "status":
 		prefix := ""
 		if len(remaining) == 2 {

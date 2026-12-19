@@ -27,7 +27,7 @@ type restartState struct {
 	BlockedFiles map[string]fileIdentity `json:",omitempty"`
 }
 
-func restartServer(dir string, client *http.Client) error {
+func recoverServer(dir string, client *http.Client, port int, fromCache bool) error {
 	lock, err := os.OpenFile(filepath.Join(dir, "startup.lock"), os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
 		return err
@@ -38,7 +38,17 @@ func restartServer(dir string, client *http.Client) error {
 	}
 	defer syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
 	var current status
-	if err = call(client, "GET", "/status", nil, &current); err != nil {
+	err = call(client, "GET", "/status", nil, &current)
+	if fromCache {
+		if err == nil {
+			return fmt.Errorf("サーバーはすでに起動しています")
+		}
+		if !unavailable(err) {
+			return err
+		}
+		return restoreCached(dir, client, port)
+	}
+	if err != nil {
 		if unavailable(err) {
 			return fmt.Errorf("サーバーは停止中です。ファイルを指定して起動してください")
 		}

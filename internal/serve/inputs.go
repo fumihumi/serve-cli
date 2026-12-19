@@ -18,7 +18,7 @@ type inputSet struct {
 
 func isControlCommand(s string) bool {
 	switch s {
-	case "status", "reload", "restart", "stop", "watch":
+	case "status", "reload", "restart", "restore", "stop", "watch":
 		return true
 	}
 	return false

@@ -173,6 +173,48 @@ func TestCLI(t *testing.T) {
 		t.Fatal("restart retained a deleted file")
 	}
 	must("reload")
+	if _, err := cli("restore"); err == nil {
+		t.Fatal("restore accepted a running server")
+	}
+	crashAndRestore := func() {
+		t.Helper()
+		var current jsonStatus
+		if err := json.Unmarshal([]byte(must("status", "--json")), &current); err != nil || current.PID <= 1 {
+			t.Fatalf("invalid daemon status: %+v %v", current, err)
+		}
+		proc, err := os.FindProcess(current.PID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = proc.Kill(); err != nil {
+			t.Fatal(err)
+		}
+		for i := 0; i < 100; i++ {
+			if out, err := cli("status"); err == nil && out == "停止中" {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		must("restore")
+	}
+	crashAndRestore()
+	var recovered jsonStatus
+	if err := json.Unmarshal([]byte(must("status", "--json")), &recovered); err != nil || !recovered.Running || recovered.PID == after.PID || !slices.Equal(recovered.Pages, after.Pages) {
+		t.Fatalf("restore: %+v %v", recovered, err)
+	}
+	must("stop")
+	must("stop") // Repeating stop while offline also preserves the session.
+	must("restore")
+	if err := json.Unmarshal([]byte(must("status", "--json")), &recovered); err != nil || !slices.Equal(recovered.Pages, after.Pages) {
+		t.Fatalf("restore after stop: %+v %v", recovered, err)
+	}
+	must("stop")
+	must("--no-open", p)
+	must("stop")
+	must("restore")
+	if err := json.Unmarshal([]byte(must("status", "--json")), &recovered); err != nil || len(recovered.Pages) != 1 || recovered.Pages[0].URL != u {
+		t.Fatalf("fresh session did not replace cache: %+v %v", recovered, err)
+	}
 	must("stop")
 	if got := must("status"); got != "停止中" {
 		t.Fatal(got)
@@ -331,6 +373,7 @@ func TestCLI(t *testing.T) {
 	if out, err := edit.CombinedOutput(); err != nil {
 		t.Fatalf("watch edit: %v %s", err, out)
 	}
+	crashAndRestore()
 	must("restart")
 	var watches []jsonWatch
 	if err := json.Unmarshal([]byte(must("watch", "status", "--json")), &watches); err != nil ||

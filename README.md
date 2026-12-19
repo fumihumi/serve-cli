@@ -23,6 +23,7 @@ serve docs/ --as docs
 serve status
 serve reload
 serve restart
+serve restore
 serve stop docs --only json
 serve stop
 ```
@@ -32,6 +33,7 @@ By default, `serve` opens your browser only when it starts the server. Use `--no
 - **Preview four formats.** Open HTML, render GitHub Flavored Markdown, inspect formatted JSON, and browse CSV as a table.
 - **Browse and watch directories.** Search registered files from the browser and watch directories for additions and removals. Use `--only` or `--ignore` to filter which files are registered.
 - **Edit in the browser.** Drag the divider to resize the editor and preview panes. Save changes to disk or right-click a filename in the preview header or sidebar to rename the file on disk.
+- **Restore a session.** Run `serve restore` after `serve stop`, a reboot or a crash. Use the original port (for example, `serve restore -p 9000`). The server saves paths, URLs, watch rules and startup settings in `serve-cli/<port>/session.json` under the user cache directory, or `$SERVE_STATE_DIR/<port>/session.json`. It skips missing files. After stopping, starting a fresh session with `serve <input>` replaces the saved session. Stopping individual files or folders removes them from the saved session.
 - **Refresh previews.** Open previews reload automatically when their source files change. Use `serve reload` to refresh all open tabs or `serve restart` to restart the server and restore the session.
 
 The portal defaults to `http://localhost:8787/`. The server listens on loopback, and HTML can run JavaScript. Preview files you trust.

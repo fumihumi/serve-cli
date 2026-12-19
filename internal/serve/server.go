@@ -67,6 +67,7 @@ type subscriber struct {
 	redirect string
 }
 type server struct {
+	sessionDir         string
 	editorHost         string
 	mu                 sync.Mutex
 	directoryScan      sync.Mutex
@@ -127,6 +128,10 @@ func runDaemon(dir string, cfg config, restore string) error {
 	defer control.Close()
 	if err := os.Chmod(socket, 0600); err != nil {
 		return err
+	}
+	s.sessionDir = dir
+	if restore != "" {
+		s.saveSessionLocked()
 	}
 	web := &http.Server{Handler: http.HandlerFunc(s.serveHTTP), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
 	admin := &http.Server{Handler: http.HandlerFunc(s.controlHTTP), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 5 * time.Second}
@@ -312,6 +317,7 @@ func (s *server) register(req registration) (page, error) {
 			s.cfg.ExitOnClose = true
 		}
 		s.lastActive = time.Now()
+		s.saveSessionLocked()
 		return existing, nil
 	}
 	p := page{Path: req.Path, Root: selected.Dir, MountPrefix: selected.Prefix, Route: route, URL: fmt.Sprintf("http://localhost:%d%s", s.cfg.Port, (&url.URL{Path: route}).EscapedPath())}
@@ -356,6 +362,7 @@ func (s *server) invalidateUndoLocked(route string) {
 }
 
 func (s *server) notifyPagesLocked() {
+	s.saveSessionLocked()
 	for c := range s.clients {
 		select {
 		case c.pages <- struct{}{}:
@@ -502,6 +509,9 @@ func (s *server) controlHTTP(w http.ResponseWriter, r *http.Request) {
 		s.mu.Unlock()
 		writeJSON(w, struct{}{})
 	case r.Method == "POST" && r.URL.Path == "/stop":
+		s.mu.Lock()
+		s.sessionDir = ""
+		s.mu.Unlock()
 		writeJSON(w, struct{}{})
 		s.shutdown()
 	default:

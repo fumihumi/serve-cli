@@ -197,6 +197,7 @@ func (s *server) removeMatching(matches func(string) bool, blocks []string) fold
 		}
 	}
 	s.closeUnusedMountsLocked()
+	s.saveSessionLocked()
 	for c := range s.clients {
 		removed := matches(c.route)
 		for _, rule := range blocks {
