@@ -13,6 +13,26 @@ serve --help
 
 Add `GOBIN` to your `PATH`. If `GOBIN` is unset, Go installs to `$(go env GOPATH)/bin`, usually `~/go/bin`.
 
+### Bash completion
+
+Load completion in the current Bash session:
+
+```bash
+source <(serve completion bash)
+```
+
+To load it automatically, add that line to `~/.bashrc` (or `~/.bash_profile` if that is where your Bash startup configuration lives). This completes subcommands, options, formats, and local file paths.
+
+### Zsh completion
+
+Load completion in the current Zsh session:
+
+```zsh
+source <(serve completion zsh)
+```
+
+Add that line to `~/.zshrc` to load it automatically. The script initializes Zsh completion if needed.
+
 ## What it can do
 
 ```sh

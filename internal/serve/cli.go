@@ -36,6 +36,22 @@ type registration struct {
 
 // Run executes the serve command with the supplied command-line arguments.
 func Run(args []string) error {
+	if len(args) > 0 && args[0] == "completion" {
+		if len(args) != 2 {
+			return fmt.Errorf("使い方: serve completion <bash|zsh>")
+		}
+		var script string
+		switch args[1] {
+		case "bash":
+			script = bashCompletion()
+		case "zsh":
+			script = zshCompletion()
+		default:
+			return fmt.Errorf("未対応のシェル %q: bash または zsh を指定してください", args[1])
+		}
+		_, err := io.WriteString(os.Stdout, script)
+		return err
+	}
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	port := fs.Int("port", 8787, "Server port (overrides SERVE_PORT)")
 	auto := fs.Bool("exit-on-close", false, "Stop the server after all browser tabs disconnect")
@@ -71,6 +87,7 @@ Usage:
   serve restart                   Restart and restore the session
   serve stop [URL path | --id <id>]
   serve stop <folder> --only <formats>
+  serve completion <bash|zsh>       Print a shell completion script
 
 Directory watches:
   serve watch <prefix> <pattern...>     Add patterns to an existing prefix
