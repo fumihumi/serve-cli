@@ -1,7 +1,9 @@
 package serve
 
 import (
+	"bytes"
 	_ "embed"
+	"html/template"
 	"net/http"
 )
 
@@ -18,6 +20,31 @@ func serveFavicon(w http.ResponseWriter) {
 var browserScript string
 
 //go:embed web/portal.html
-var portalHTML []byte
+var portalSource string
 
 var clientScript = "<script>" + browserScript + "</script>"
+
+var portalTemplate = template.Must(template.New("portal").Parse(portalSource))
+var portalHTML = renderPortal(false)
+var notFoundHTML = renderPortal(true)
+
+func renderPortal(notFound bool) []byte {
+	var buf bytes.Buffer
+	if err := portalTemplate.Execute(&buf, notFound); err != nil {
+		panic(err)
+	}
+	return inject(buf.Bytes(), "")
+}
+
+func serveNotFound(w http.ResponseWriter, r *http.Request) {
+	if dest := r.Header.Get("Sec-Fetch-Dest"); dest != "" && dest != "document" && dest != "iframe" && dest != "frame" {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusNotFound)
+	if r.Method != http.MethodHead {
+		w.Write(notFoundHTML)
+	}
+}

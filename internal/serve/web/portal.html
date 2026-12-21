@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>serve — ポータル</title>
+  <title>serve — {{if .}}404{{else}}ポータル{{end}}</title>
   <style>
     :root { color-scheme: dark; --background: #101319; --text: #e5eaf2; --muted: #a5b1c2; }
     :root[data-serve-theme="light"] { color-scheme: light; --background: #fff; --text: #182230; --muted: #64748b; }
@@ -12,6 +12,7 @@
     .brand { margin: 0 0 12px; color: var(--muted); font-size: 14px; letter-spacing: .12em; }
     h1 { margin: 0 0 16px; font-size: clamp(24px, 3vw, 36px); line-height: 1.4; }
     p { margin: 0; color: var(--muted); }
+    a { color: inherit; text-underline-offset: .2em; }
     .hint { margin-top: 32px; font-size: 13px; }
     kbd { border: 1px solid currentColor; border-radius: 4px; padding: 2px 6px; font: inherit; }
   </style>
@@ -19,8 +20,14 @@
 <body>
   <main>
     <p class="brand">serve</p>
+    {{if .}}
+    <h1>404 — ページが見つかりません</h1>
+    <p>サイドバーから別のページを選択してください。</p>
+    <p><a href="/">トップに戻る</a></p>
+    {{else}}
     <h1>ページを選択してください</h1>
     <p>左のサイドバーから HTML / Markdown / JSON / CSV を開けます。</p>
+    {{end}}
     <p class="hint"><kbd>Ctrl+B</kbd> でサイドバーを開閉</p>
   </main>
 </body>

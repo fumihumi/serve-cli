@@ -256,3 +256,25 @@ func TestCopyFilePath(t *testing.T) {
 		}
 	}
 }
+
+func TestNotFoundPortal(t *testing.T) {
+	s := newServer(config{Port: 8787})
+	defer s.closeRoots()
+	for _, route := range []string{"/missing.md", "/missing/", "/missing"} {
+		w := request(s, "GET", route)
+		if w.Code != http.StatusNotFound || w.Header().Get("Content-Type") != "text/html; charset=utf-8" {
+			t.Fatalf("%s: %d %v", route, w.Code, w.Header())
+		}
+		for _, want := range []string{"data-serve-portal", "404 — ページが見つかりません", `href="/"`, "__serve-sidebar"} {
+			if !strings.Contains(w.Body.String(), want) {
+				t.Errorf("%s missing %q", route, want)
+			}
+		}
+		if head := request(s, "HEAD", route); head.Code != 404 || head.Body.Len() != 0 {
+			t.Errorf("unexpected HEAD response for %s", route)
+		}
+	}
+	if w := request(s, "GET", "/__serve/unknown"); w.Code != 404 || strings.Contains(w.Body.String(), "data-serve-portal") {
+		t.Error("unexpected internal 404")
+	}
+}

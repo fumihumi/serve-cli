@@ -604,7 +604,7 @@ func (s *server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if r.URL.Path == "/" {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		http.ServeContent(w, r, "portal.html", time.Time{}, bytes.NewReader(inject(portalHTML, "")))
+		http.ServeContent(w, r, "portal.html", time.Time{}, bytes.NewReader(portalHTML))
 		return
 	}
 	if r.URL.Path == "/__serve/favicon.svg" {
@@ -644,7 +644,7 @@ func (s *server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	for _, prefix := range s.blocked {
 		if blockedRoute(r.URL.Path, prefix) {
 			s.mu.Unlock()
-			http.NotFound(w, r)
+			serveNotFound(w, r)
 			return
 		}
 	}
@@ -673,18 +673,18 @@ func (s *server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	registered := s.pages[r.URL.Path]
 	s.mu.Unlock()
 	if root == nil || !fs.ValidPath(name) || (registered.Path == "" && previewFile(name)) {
-		http.NotFound(w, r)
+		serveNotFound(w, r)
 		return
 	}
 	file, err := root.Open(name)
 	if err != nil {
-		http.NotFound(w, r)
+		serveNotFound(w, r)
 		return
 	}
 	defer file.Close()
 	info, err := file.Stat()
 	if err != nil || !info.Mode().IsRegular() {
-		http.NotFound(w, r)
+		serveNotFound(w, r)
 		return
 	}
 	ext := strings.ToLower(path.Ext(name))

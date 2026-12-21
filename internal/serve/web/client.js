@@ -11,7 +11,7 @@
     const isPortal = document.documentElement.hasAttribute('data-serve-portal');
     const isDataViewer = document.documentElement.hasAttribute('data-serve-viewer');
     const folderPrefix = document.documentElement.dataset.serveFolder || '';
-    const currentRoute = decodeURIComponent(location.pathname);
+    const currentRoute = isPortal ? '/' : decodeURIComponent(location.pathname);
     const previewPath = /\.(html?|md|markdown|json|csv)$/i;
     const isFilePreview = !isPortal && !folderPrefix && previewPath.test(currentRoute);
     const host = document.createElement('div');
@@ -1160,7 +1160,7 @@
 
     let revision;
     const eventURL = new URL('/__serve/events', location.origin);
-    eventURL.searchParams.set('page', location.pathname);
+    eventURL.searchParams.set('page', isPortal ? '/' : location.pathname);
     if (renderedSource) eventURL.searchParams.set('source', renderedSource);
     const events = new EventSource(eventURL);
     events.addEventListener('revision', event => {
