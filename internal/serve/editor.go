@@ -115,6 +115,10 @@ func (s *server) editFile(w http.ResponseWriter, r *http.Request, route string, 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p, ok := s.pages[route]
+	if ok && strings.EqualFold(filepath.Ext(p.Path), ".gz") {
+		http.Error(w, "gzip ファイルは読み取り専用です", http.StatusForbidden)
+		return
+	}
 	if !ok || !previewFile(p.Path) {
 		http.NotFound(w, r)
 		return

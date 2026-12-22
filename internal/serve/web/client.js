@@ -12,7 +12,7 @@
     const isDataViewer = document.documentElement.hasAttribute('data-serve-viewer');
     const folderPrefix = document.documentElement.dataset.serveFolder || '';
     const currentRoute = isPortal ? '/' : decodeURIComponent(location.pathname);
-    const previewPath = /\.(html?|md|markdown|json|csv|txt|log)$/i;
+    const previewPath = /\.(html?|md|markdown|(?:json|csv|txt|log)(?:\.gz)?|log\.\d+\.gz)$/i;
     const isFilePreview = !isPortal && !folderPrefix && previewPath.test(currentRoute);
     const host = document.createElement('div');
     host.id = '__serve-sidebar';
@@ -647,6 +647,10 @@
       if ((event.metaKey || event.ctrlKey) && key === 'e' && isFilePreview) {
         event.preventDefault();
         event.stopPropagation();
+        if (/\.gz$/i.test(currentRoute)) {
+          notify('gzip ファイルは読み取り専用です', true);
+          return;
+        }
         if (!event.repeat && !renaming) {
           const url = new URL('/__serve/edit', location.origin);
           url.search = new URLSearchParams({page: currentRoute, theme});

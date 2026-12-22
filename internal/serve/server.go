@@ -688,7 +688,7 @@ func (s *server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ext := strings.ToLower(path.Ext(name))
-	if ext == ".json" || ext == ".csv" || ext == ".txt" || ext == ".log" {
+	if preview.DataExtension(name) != "" {
 		serveDataViewer(w, r, file, info, name)
 		return
 	}

@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/fumihumi/serve/internal/preview"
 )
 
 type inputSet struct {
@@ -25,10 +27,10 @@ func isControlCommand(s string) bool {
 }
 func previewFile(name string) bool {
 	switch strings.ToLower(filepath.Ext(name)) {
-	case ".html", ".htm", ".md", ".markdown", ".json", ".csv", ".txt", ".log":
+	case ".html", ".htm", ".md", ".markdown":
 		return true
 	}
-	return false
+	return preview.DataExtension(name) != ""
 }
 func relativeWithin(root, name string) (string, bool) {
 	rel, err := filepath.Rel(root, name)

@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/url"
 	"path"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 )
@@ -22,20 +23,42 @@ const (
 	maxTableBytes   = 2 << 20
 )
 
+var rotatedLog = regexp.MustCompile(`\.log\.[0-9]+$`)
+
+// DataExtension returns the viewer format, including supported gzip wrappers.
+func DataExtension(name string) string {
+	name = strings.ToLower(path.Base(name))
+	if strings.HasSuffix(name, ".gz") {
+		name = strings.TrimSuffix(name, ".gz")
+		if rotatedLog.MatchString(name) {
+			return ".log"
+		}
+	}
+	switch ext := path.Ext(name); ext {
+	case ".txt", ".log", ".json", ".csv":
+		return ext
+	}
+	return ""
+}
+
 // Data renders a bounded JSON, CSV, or plain text preview with a link to the original file.
 func Data(file io.Reader, name string, size int64, pageURL url.URL) ([]byte, error) {
 	data, err := io.ReadAll(io.LimitReader(file, maxPreviewBytes+1))
 	if err != nil {
 		return nil, err
 	}
-	ext := strings.ToLower(path.Ext(name))
+	ext := DataExtension(name)
+	kind := strings.ToUpper(strings.TrimPrefix(ext, "."))
+	if strings.EqualFold(path.Ext(name), ".gz") {
+		kind += " · GZIP · 読み取り専用"
+	}
 	rawURL := pageURL
 	q := rawURL.Query()
 	q.Set("raw", "1")
 	q.Del("view")
 	rawURL.RawQuery = q.Encode()
 	var out strings.Builder
-	fmt.Fprintf(&out, "<!doctype html><html lang=\"ja\" data-serve-viewer><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>%s</title><style>%s</style></head><body><main><header><div><span class=\"kind\">%s</span><h1>%s</h1><p class=\"meta\">%s · %d bytes</p></div><a href=\"%s\" download=\"%s\">元ファイルを保存</a></header>", html.EscapeString(path.Base(name)), ViewerCSS, strings.ToUpper(strings.TrimPrefix(ext, ".")), html.EscapeString(path.Base(name)), html.EscapeString(pageURL.Path), size, html.EscapeString(rawURL.String()), html.EscapeString(path.Base(name)))
+	fmt.Fprintf(&out, "<!doctype html><html lang=\"ja\" data-serve-viewer><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>%s</title><style>%s</style></head><body><main><header><div><span class=\"kind\">%s</span><h1>%s</h1><p class=\"meta\">%s · %d bytes</p></div><a href=\"%s\" download=\"%s\">元ファイルを保存</a></header>", html.EscapeString(path.Base(name)), ViewerCSS, kind, html.EscapeString(path.Base(name)), html.EscapeString(pageURL.Path), size, html.EscapeString(rawURL.String()), html.EscapeString(path.Base(name)))
 	out.WriteString(DataFragment(data, ext))
 	out.WriteString("</main></body></html>")
 	return []byte(out.String()), nil

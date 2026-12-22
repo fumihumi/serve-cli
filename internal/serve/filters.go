@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/fumihumi/serve/internal/preview"
 )
 
 type excludeOption struct {
@@ -108,6 +110,8 @@ func (f *fileFilter) Ignore(value string) error {
 func (f fileFilter) Allows(name string) bool {
 	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(name)), ".")
 	switch ext {
+	case "gz":
+		ext = strings.TrimPrefix(preview.DataExtension(name), ".")
 	case "htm":
 		ext = "html"
 	case "markdown":

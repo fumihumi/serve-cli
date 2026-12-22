@@ -2,6 +2,8 @@ package serve
 
 import (
 	"bytes"
+	"compress/gzip"
+	"io"
 	"net/http"
 	"os"
 	"path"
@@ -22,6 +24,8 @@ func serveDataViewer(w http.ResponseWriter, r *http.Request, file *os.File, info
 	ext := strings.ToLower(path.Ext(name))
 	if !wantsDataViewer(r) {
 		switch ext {
+		case ".gz":
+			w.Header().Set("Content-Type", "application/gzip")
 		case ".txt", ".log":
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		case ".json":
@@ -32,8 +36,22 @@ func serveDataViewer(w http.ResponseWriter, r *http.Request, file *os.File, info
 		http.ServeContent(w, r, name, info.ModTime(), file)
 		return
 	}
-	data, err := preview.Data(file, name, info.Size(), *r.URL)
+	var source io.Reader = file
+	if ext == ".gz" {
+		reader, err := gzip.NewReader(file)
+		if err != nil {
+			http.Error(w, "gzip ファイルを展開できませんでした", http.StatusUnprocessableEntity)
+			return
+		}
+		defer reader.Close()
+		source = reader
+	}
+	data, err := preview.Data(source, name, info.Size(), *r.URL)
 	if err != nil {
+		if ext == ".gz" {
+			http.Error(w, "gzip ファイルを展開できませんでした", http.StatusUnprocessableEntity)
+			return
+		}
 		http.Error(w, "読み込みに失敗しました", 500)
 		return
 	}
