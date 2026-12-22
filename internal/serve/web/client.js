@@ -450,13 +450,14 @@
     open.addEventListener('click', () => setCollapsed(false));
     close.addEventListener('click', () => setCollapsed(true));
     const filter = shadow.querySelector('#filter');
+    const filterKey = '__serve:sidebar-filter';
     const reloadViewKey = '__serve:reload-view';
     let reloadView;
     try {
+      filter.value = sessionStorage.getItem(filterKey) || '';
       const saved = JSON.parse(sessionStorage.getItem(reloadViewKey) || 'null');
       if (saved?.url === location.href) {
         reloadView = saved;
-        filter.value = saved.filter;
         sessionStorage.removeItem(reloadViewKey);
       }
     } catch (_) {}
@@ -614,13 +615,20 @@
         return exclude ? !match : match;
       }));
     }
-    filter.addEventListener('input', () => renderNavigation(availablePages, availableWatches));
+    function updateFilter() {
+      try {
+        if (filter.value) sessionStorage.setItem(filterKey, filter.value);
+        else sessionStorage.removeItem(filterKey);
+      } catch (_) {}
+      renderNavigation(availablePages, availableWatches);
+    }
+    filter.addEventListener('input', updateFilter);
     filter.addEventListener('keydown', event => {
       if (event.key === 'Escape' && !event.isComposing && filter.value) {
         event.preventDefault();
         event.stopPropagation();
         filter.value = '';
-        renderNavigation(availablePages, availableWatches);
+        updateFilter();
       }
     });
     window.addEventListener('keydown', event => {
@@ -1176,7 +1184,7 @@
       if (stamp !== latestSource || stamp === renderedSource || events.readyState === EventSource.CLOSED) return;
       try {
         sessionStorage.setItem(reloadViewKey, JSON.stringify({
-          url: location.href, filter: filter.value, sidebarScroll: pageTree.parentElement.scrollTop
+          url: location.href, sidebarScroll: pageTree.parentElement.scrollTop
         }));
       } catch (_) {}
       location.reload();
