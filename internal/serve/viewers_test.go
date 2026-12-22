@@ -68,3 +68,26 @@ func TestLargeJSONViewer(t *testing.T) {
 		t.Fatalf("large JSON not bounded: %d", w.Body.Len())
 	}
 }
+
+func TestPlainTextViewer(t *testing.T) {
+	for _, name := range []string{"notes.TXT", "app.log", "server.LOG"} {
+		t.Run(name, func(t *testing.T) { testPlainTextViewer(t, name) })
+	}
+}
+func testPlainTextViewer(t *testing.T, name string) {
+	s := newServer(config{Port: 8787})
+	defer s.closeRoots()
+	raw := "日本語\n  # heading\n\t<script>alert(1)</script>&"
+	p := registerFile(t, s, fixture(t, t.TempDir(), name, raw))
+	viewer := dataRequest(s, p.Route, "text/html")
+	for _, want := range []string{"data-serve-viewer", "__serve-sidebar", "日本語\n  # heading\n\t&lt;script&gt;alert(1)&lt;/script&gt;&amp;", "raw=1"} {
+		if !strings.Contains(viewer.Body.String(), want) {
+			t.Errorf("plain text preview missing %q", want)
+		}
+	}
+	for _, r := range []*httptest.ResponseRecorder{dataRequest(s, p.Route, "*/*"), dataRequest(s, p.Route+"?raw=1", "text/html")} {
+		if r.Code != 200 || r.Header().Get("Content-Type") != "text/plain; charset=utf-8" || r.Body.String() != raw {
+			t.Error("raw text changed")
+		}
+	}
+}

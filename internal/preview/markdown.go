@@ -1,4 +1,4 @@
-// Package preview renders local Markdown, JSON, and CSV as HTML.
+// Package preview renders local Markdown, JSON, CSV, and plain text as HTML.
 package preview
 
 import (

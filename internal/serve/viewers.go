@@ -21,9 +21,12 @@ func serveDataViewer(w http.ResponseWriter, r *http.Request, file *os.File, info
 	w.Header().Set("Vary", "Accept, Sec-Fetch-Dest")
 	ext := strings.ToLower(path.Ext(name))
 	if !wantsDataViewer(r) {
-		if ext == ".json" {
+		switch ext {
+		case ".txt", ".log":
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		case ".json":
 			w.Header().Set("Content-Type", "application/json")
-		} else {
+		case ".csv":
 			w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 		}
 		http.ServeContent(w, r, name, info.ModTime(), file)

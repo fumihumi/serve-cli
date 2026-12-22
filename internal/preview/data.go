@@ -22,7 +22,7 @@ const (
 	maxTableBytes   = 2 << 20
 )
 
-// Data renders a bounded JSON or CSV preview with a link to the original file.
+// Data renders a bounded JSON, CSV, or plain text preview with a link to the original file.
 func Data(file io.Reader, name string, size int64, pageURL url.URL) ([]byte, error) {
 	data, err := io.ReadAll(io.LimitReader(file, maxPreviewBytes+1))
 	if err != nil {
@@ -45,14 +45,27 @@ func Data(file io.Reader, name string, size int64, pageURL url.URL) ([]byte, err
 func DataFragment(data []byte, ext string) string {
 	truncated := len(data) > maxPreviewBytes
 	if truncated {
-		data = data[:maxPreviewBytes]
+		end := maxPreviewBytes
+		for end > 0 && !utf8.RuneStart(data[end]) {
+			end--
+		}
+		data = data[:end]
 	}
 	data = bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf})
 	var content string
 	var notices []string
-	if ext == ".json" {
+	switch ext {
+	case ".json":
 		content, notices = jsonPreview(data, truncated)
-	} else {
+	case ".txt", ".log":
+		if truncated {
+			notices = append(notices, "サイズが大きいため、先頭部分のみ表示しています。全体は元ファイルを保存して確認できます。")
+		}
+		if !utf8.Valid(data) {
+			notices = append(notices, "UTF-8 として読み取れない文字があります。")
+		}
+		content = `<pre class="txt"><code>` + html.EscapeString(string(data)) + "</code></pre>"
+	case ".csv":
 		content, notices = csvPreview(data, truncated)
 	}
 	var out strings.Builder
@@ -213,4 +226,4 @@ func csvPreview(data []byte, truncated bool) (string, []string) {
 }
 
 // ViewerCSS is shared by the data viewer, editor preview, and folder index.
-const ViewerCSS = `:root{color-scheme:dark;--bg:#101319;--text:#e5eaf2;--muted:#a5b1c2;--surface:#181c24;--border:#343b48;--accent:#a8c7ff}:root[data-serve-theme="light"]{color-scheme:light;--bg:#fff;--text:#182230;--muted:#64748b;--surface:#f8fafc;--border:#dce2eb;--accent:#174baf}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 system-ui,sans-serif}main{padding:56px 32px 28px;min-width:0}header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px}h1{font-size:24px;line-height:1.4;margin:4px 0;overflow-wrap:anywhere}.kind{color:var(--muted);font-size:11px;letter-spacing:.12em}.meta{font-size:12px;color:var(--muted);overflow-wrap:anywhere;margin:8px 0}a{color:var(--accent);text-decoration:none;border:1px solid var(--border);border-radius:6px;padding:6px 10px}.notice{border-left:3px solid var(--accent);background:var(--surface);padding:12px 16px;font-size:13px}.json{font:13px/1.7 ui-monospace,monospace;white-space:pre;overflow:auto;max-height:75vh;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:20px;tab-size:2}.table-wrap{overflow:auto;max-height:72vh;border:1px solid var(--border);border-radius:8px}table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}th,td{text-align:left;vertical-align:top;padding:8px 12px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);max-width:420px;min-width:100px;white-space:pre-wrap;overflow-wrap:anywhere}thead th{position:sticky;top:0;z-index:1;background:var(--surface)}tbody tr:nth-child(even){background:var(--surface)}.number{min-width:48px;color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums}tbody th{background:var(--bg)}@media(max-width:700px){main{padding:56px 20px 20px}}`
+const ViewerCSS = `:root{color-scheme:dark;--bg:#101319;--text:#e5eaf2;--muted:#a5b1c2;--surface:#181c24;--border:#343b48;--accent:#a8c7ff}:root[data-serve-theme="light"]{color-scheme:light;--bg:#fff;--text:#182230;--muted:#64748b;--surface:#f8fafc;--border:#dce2eb;--accent:#174baf}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 system-ui,sans-serif}main{padding:56px 32px 28px;min-width:0}header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px}h1{font-size:24px;line-height:1.4;margin:4px 0;overflow-wrap:anywhere}.kind{color:var(--muted);font-size:11px;letter-spacing:.12em}.meta{font-size:12px;color:var(--muted);overflow-wrap:anywhere;margin:8px 0}a{color:var(--accent);text-decoration:none;border:1px solid var(--border);border-radius:6px;padding:6px 10px}.notice{border-left:3px solid var(--accent);background:var(--surface);padding:12px 16px;font-size:13px}pre.txt{white-space:pre-wrap;overflow-wrap:anywhere}.txt,.json{font:13px/1.7 ui-monospace,monospace;white-space:pre;overflow:auto;max-height:75vh;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:20px;tab-size:2}.table-wrap{overflow:auto;max-height:72vh;border:1px solid var(--border);border-radius:8px}table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}th,td{text-align:left;vertical-align:top;padding:8px 12px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);max-width:420px;min-width:100px;white-space:pre-wrap;overflow-wrap:anywhere}thead th{position:sticky;top:0;z-index:1;background:var(--surface)}tbody tr:nth-child(even){background:var(--surface)}.number{min-width:48px;color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums}tbody th{background:var(--bg)}@media(max-width:700px){main{padding:56px 20px 20px}}`

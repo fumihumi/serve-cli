@@ -49,10 +49,10 @@ func formatNames(value string) ([]string, error) {
 			name = "md"
 		}
 		switch name {
-		case "html", "md", "json", "csv":
+		case "html", "md", "json", "csv", "txt", "log":
 			names = append(names, name)
 		default:
-			return nil, fmt.Errorf("形式 %q は未対応です。html, md, json, csv を指定してください", name)
+			return nil, fmt.Errorf("形式 %q は未対応です。html, md, json, csv, txt, log を指定してください", name)
 		}
 	}
 	return names, nil

@@ -12,7 +12,7 @@
     const isDataViewer = document.documentElement.hasAttribute('data-serve-viewer');
     const folderPrefix = document.documentElement.dataset.serveFolder || '';
     const currentRoute = isPortal ? '/' : decodeURIComponent(location.pathname);
-    const previewPath = /\.(html?|md|markdown|json|csv)$/i;
+    const previewPath = /\.(html?|md|markdown|json|csv|txt|log)$/i;
     const isFilePreview = !isPortal && !folderPrefix && previewPath.test(currentRoute);
     const host = document.createElement('div');
     host.id = '__serve-sidebar';

@@ -193,7 +193,7 @@ func (s *server) register(req registration) (page, error) {
 			return page{}, fmt.Errorf("公開ディレクトリの絶対パスが必要です")
 		}
 	} else if !filepath.IsAbs(req.Path) || !info.Mode().IsRegular() || !previewFile(req.Path) {
-		return page{}, fmt.Errorf("HTML / Markdown / JSON / CSV の絶対パスが必要です")
+		return page{}, fmt.Errorf("HTML / Markdown / JSON / CSV / TXT / LOG の絶対パスが必要です")
 	}
 	rootDir := req.Root
 	if rootDir == "" {
@@ -688,7 +688,7 @@ func (s *server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ext := strings.ToLower(path.Ext(name))
-	if ext == ".json" || ext == ".csv" {
+	if ext == ".json" || ext == ".csv" || ext == ".txt" || ext == ".log" {
 		serveDataViewer(w, r, file, info, name)
 		return
 	}

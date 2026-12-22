@@ -70,12 +70,14 @@ func Run(args []string) error {
 	htmlOnly := fs.Bool("html", false, "Select HTML files")
 	mdOnly := fs.Bool("md", false, "Select Markdown files")
 	markdownOnly := fs.Bool("markdown", false, "Alias for --md")
+	txtOnly := fs.Bool("txt", false, "Select .txt files")
+	logOnly := fs.Bool("log", false, "Select .log files")
 	csvOnly := fs.Bool("csv", false, "Select CSV files")
 	exclude := &excludeOption{}
 	fs.Var(exclude, "exclude", "Exclude selected formats (for example, --exclude --json or --exclude=json,csv)")
 	fs.Usage = func() {
 		output := fs.Output()
-		fmt.Fprintln(output, `Preview local HTML, Markdown, JSON, and CSV files in your browser.
+		fmt.Fprintln(output, `Preview local HTML, Markdown, JSON, CSV, TXT, and LOG files in your browser.
 The browser opens when the server starts. Use --web to open a preview
 on a running server or --no-open to skip opening the browser.
 
@@ -305,7 +307,7 @@ Options:`)
 	if flagVisited(fs, "as") {
 		remaining = append([]string{"--as", *publicAs}, remaining...)
 	}
-	filter, err := makeFileFilter(*only, flagVisited(fs, "only"), *exclude, map[string]bool{"html": *htmlOnly, "md": *mdOnly || *markdownOnly, "json": *asJSON, "csv": *csvOnly})
+	filter, err := makeFileFilter(*only, flagVisited(fs, "only"), *exclude, map[string]bool{"html": *htmlOnly, "md": *mdOnly || *markdownOnly, "json": *asJSON, "csv": *csvOnly, "txt": *txtOnly, "log": *logOnly})
 	if err != nil {
 		return err
 	}

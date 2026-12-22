@@ -34,7 +34,7 @@ async function start() {
   function updateFileName() {
     name = file.path.split('/').pop();
     const ext = name.split('.').pop().toLowerCase();
-    kind = {md: 'Markdown', markdown: 'Markdown', json: 'JSON', csv: 'CSV'}[ext] || 'HTML';
+    kind = {md: 'Markdown', markdown: 'Markdown', json: 'JSON', csv: 'CSV', txt: 'TXT', log: 'LOG'}[ext] || 'HTML';
     fileName.textContent = name;
     fileName.title = file.path;
   }

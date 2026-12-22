@@ -4,8 +4,8 @@ import "strings"
 
 // Completion candidates are shared by the Bash and Zsh script templates.
 var completionCommands = []string{"status", "reload", "restart", "restore", "stop", "watch", "completion"}
-var completionOptions = []string{"--help", "-h", "--port", "-p", "--exit-on-close", "--idle-timeout", "--no-open", "--web", "--json", "-j", "--grep", "-g", "--as", "--keep-path", "--id", "--only", "--ignore", "--html", "--md", "--markdown", "--csv", "--exclude"}
-var completionFormats = []string{"html", "md", "json", "csv"}
+var completionOptions = []string{"--help", "-h", "--port", "-p", "--exit-on-close", "--idle-timeout", "--no-open", "--web", "--json", "-j", "--grep", "-g", "--as", "--keep-path", "--id", "--only", "--ignore", "--html", "--md", "--markdown", "--csv", "--txt", "--log", "--exclude"}
+var completionFormats = []string{"html", "md", "json", "csv", "txt", "log"}
 var completionShells = []string{"bash", "zsh"}
 var completionWatchCommands = []string{"status", "edit"}
 var completionFormatOptions = []string{"--only", "--ignore", "--exclude"}

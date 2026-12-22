@@ -1,6 +1,6 @@
 # serve
 
-`serve` is a macOS CLI for previewing local HTML, Markdown, JSON, and CSV files in your browser. It starts one background server and adds files or directories to it as you go.
+`serve` is a macOS CLI for previewing local HTML, Markdown, JSON, CSV, TXT, and LOG files in your browser. It starts one background server and adds files or directories to it as you go.
 
 ## Install
 
@@ -50,7 +50,7 @@ serve stop
 
 By default, `serve` opens your browser only when it starts the server. Use `--no-open` to skip that step or `--web` to open a preview even when the server is already running. If the file is already registered, `--web` opens its existing URL.
 
-- **Preview four formats.** Open HTML, render GitHub Flavored Markdown, inspect formatted JSON, and browse CSV as a table.
+- **Preview five formats.** Open HTML, render GitHub Flavored Markdown, inspect formatted JSON, browse CSV as a table, and read UTF-8 text files with their original spacing. Open `serve notes.txt` or `serve app.log`. Use `serve docs --only txt,log` for both extensions or `serve docs --log` for logs alone.
 - **Browse and watch directories.** Search registered files from the browser and watch directories for additions and removals. Use `--only` or `--ignore` to filter which files are registered.
 - **Edit in the browser.** Drag the divider to resize the editor and preview panes. Save changes to disk or right-click a filename in the preview header or sidebar to rename the file on disk.
 - **Inspect a saved session.** While the server is stopped, `serve status` shows saved paths, URLs and watch rules without starting the server. The snapshot can include files deleted since it was saved. Prefix and `--grep` filters still work. With a saved session, `--json` reports `"running": false` and `"cached": true`.

@@ -25,7 +25,7 @@ func isControlCommand(s string) bool {
 }
 func previewFile(name string) bool {
 	switch strings.ToLower(filepath.Ext(name)) {
-	case ".html", ".htm", ".md", ".markdown", ".json", ".csv":
+	case ".html", ".htm", ".md", ".markdown", ".json", ".csv", ".txt", ".log":
 		return true
 	}
 	return false
@@ -222,7 +222,7 @@ func collectFilteredInputs(args []string, filter fileFilter, keepPath bool) (inp
 				add(name, filepath.Dir(name))
 			}
 		} else if len(args) == 1 {
-			return result, fmt.Errorf("HTML / Markdown / JSON / CSV を指定してください: %s", name)
+			return result, fmt.Errorf("HTML / Markdown / JSON / CSV / TXT / LOG を指定してください: %s", name)
 		}
 	}
 	if !sourcesOnly && len(result.Directories) == 0 && len(result.Entries) == len(paths) {
@@ -231,7 +231,7 @@ func collectFilteredInputs(args []string, filter fileFilter, keepPath bool) (inp
 		}
 	}
 	if len(result.Entries) == 0 && len(result.Directories) == 0 {
-		return result, fmt.Errorf("指定条件に一致する HTML / Markdown / JSON / CSV が見つかりませんでした")
+		return result, fmt.Errorf("指定条件に一致する HTML / Markdown / JSON / CSV / TXT / LOG が見つかりませんでした")
 	}
 	// Parent source roots absorb their descendants, keeping expanded docs/* paths together.
 	for _, entries := range [][]registration{result.Entries, result.Directories} {

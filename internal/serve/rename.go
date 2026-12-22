@@ -40,7 +40,7 @@ func (s *server) renameRequest(w http.ResponseWriter, route, name string, versio
 		route == "/" || strings.HasPrefix(route, "/__serve/") ||
 		!fs.ValidPath(name) || name == "." || strings.TrimSpace(name) == "" || strings.ContainsAny(name, "/\\\x00\r\n") ||
 		(folder && (version != nil || name == "__serve")) || (!folder && !previewFile(name)) {
-		http.Error(w, "有効な名前を指定してください（ファイルは HTML / Markdown / JSON / CSV）", http.StatusBadRequest)
+		http.Error(w, "有効な名前を指定してください（ファイルは HTML / Markdown / JSON / CSV / TXT / LOG）", http.StatusBadRequest)
 		return
 	}
 	result, err := s.renameItem(route, name, folder, version)

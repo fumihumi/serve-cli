@@ -89,7 +89,7 @@ func (s *server) editHTTP(w http.ResponseWriter, r *http.Request) {
 			marked, ranges := markChecks(data, "")
 			writeJSON(w, map[string]any{"html": string(marked), "ranges": ranges})
 			return
-		case ".json", ".csv":
+		case ".json", ".csv", ".txt", ".log":
 			theme := "dark"
 			if r.URL.Query().Get("theme") == "light" {
 				theme = "light"
