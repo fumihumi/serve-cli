@@ -222,7 +222,7 @@
           <p id="empty" role="status" hidden>一致するファイルがありません</p>
         </nav>
         <footer>
-          <input id="filter" type="search" placeholder="検索…" aria-label="公開ファイルを絞り込む" aria-controls="page-tree" aria-keyshortcuts="Meta+F Control+F" title="! 除外 · ^ 先頭一致 · カンマ AND · 空白 OR" autocomplete="off" spellcheck="false">
+          <input id="filter" type="search" placeholder="検索…" aria-label="公開ファイルを絞り込む" aria-controls="page-tree" title="! 除外 · ^ 先頭一致 · カンマ AND · 空白 OR" autocomplete="off" spellcheck="false">
           <span id="hint">Ctrl+B で開閉</span>
         </footer>
         <div id="resize" role="separator" tabindex="0" aria-label="サイドバーの幅" aria-orientation="vertical" aria-controls="panel" title="ドラッグまたは左右キーで幅を調整"></div>
@@ -238,10 +238,10 @@
         <button id="item-trash" type="button" hidden>ゴミ箱</button>
       </div>
       <dialog id="palette" aria-label="ファイルを検索">
-        <input id="query" type="text" role="combobox" aria-label="ファイル名またはパスを検索" aria-autocomplete="list" aria-controls="commands" aria-expanded="false" placeholder="ファイル名またはパスを検索…" autocomplete="off" spellcheck="false">
+        <input id="query" type="text" role="combobox" aria-label="ファイル名またはパスを検索" aria-autocomplete="list" aria-controls="commands" aria-keyshortcuts="Meta+Enter Control+Enter" aria-expanded="false" placeholder="ファイル名またはパスを検索…" autocomplete="off" spellcheck="false">
         <ul id="commands" role="listbox" aria-label="検索結果"></ul>
         <p id="palette-empty" role="status" hidden>一致するファイルがありません</p>
-        <div class="palette-hint">↑↓ 選択 · Enter 開く · Esc 閉じる</div>
+        <div class="palette-hint">↑↓ 選択 · Enter 開く · ⌘/Ctrl+Enter サイドバーに反映 · Esc 閉じる</div>
       </dialog>
       <dialog id="publish-link" aria-label="リンク先の公開を確認" aria-describedby="publish-message">
         <form method="dialog">
@@ -599,7 +599,18 @@
       if (event.isComposing) return;
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault(); selectMatch(selectedIndex + (event.key === 'ArrowDown' ? 1 : -1));
-      } else if (event.key === 'Enter') { event.preventDefault(); openMatch(selectedIndex); }
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        if (event.metaKey || event.ctrlKey) {
+          previousFocus = null;
+          palette.close();
+          filter.value = query.value;
+          updateFilter();
+          focusSidebarFilter();
+        } else {
+          openMatch(selectedIndex);
+        }
+      }
     });
     function filterGroups(value) {
       return normalize(value).replace(/\s*,\s*/g, ',').trim().split(/\s+/).map(group =>
@@ -620,6 +631,11 @@
           : name.includes(text) || route.includes(text);
         return exclude ? !match : match;
       }));
+    }
+    function focusSidebarFilter() {
+      if (collapsed) setCollapsed(false);
+      filter.focus();
+      filter.select();
     }
     function updateFilter() {
       try {
@@ -664,18 +680,12 @@
         }
         return;
       }
-      if ((event.metaKey || event.ctrlKey) && key === 'f') {
-        event.preventDefault();
-        event.stopPropagation();
-        if (collapsed) setCollapsed(false);
-        filter.focus();
-        filter.select();
-        return;
-      }
       if (event.ctrlKey && !event.metaKey && key === 'b') {
         event.preventDefault();
         event.stopPropagation();
-        if (!event.repeat) setCollapsed(!collapsed);
+        if (event.repeat) return;
+        if (collapsed) focusSidebarFilter();
+        else setCollapsed(true);
       }
     }, true);
 

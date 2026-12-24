@@ -65,9 +65,10 @@ The portal defaults to `http://localhost:8787/`. The server listens on loopback,
 | Shortcut | Action |
 | --- | --- |
 | ⌘K or Ctrl+K | Search for a file, then press Enter to open it |
+| ⌘Enter or Ctrl+Enter | Apply the palette query to the sidebar filter without opening a file |
 | ⌘E or Ctrl+E | Edit the current file |
-| ⌘F or Ctrl+F | Focus the sidebar filter |
-| Ctrl+B | Toggle the sidebar |
+| ⌘F or Ctrl+F | Find text in the document using the browser |
+| Ctrl+B | Toggle the sidebar and focus its filter when opening |
 
 The sidebar filter searches filenames and URL paths. Use `^` for a prefix, `!` to exclude a term, commas for AND, and spaces for OR. For example, `^report,!draft` finds names or paths starting with `report` that exclude `draft`. Use `report notes` to match either term.
 
