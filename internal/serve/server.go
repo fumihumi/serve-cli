@@ -541,6 +541,10 @@ func (s *server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		s.linkedPageHTTP(w, r)
 		return
 	}
+	if r.URL.Path == "/__serve/move" || r.URL.Path == "/__serve/move-preview" {
+		s.moveHTTP(w, r)
+		return
+	}
 	if r.URL.Path == "/__serve/rename" {
 		s.renameHTTP(w, r)
 		return
@@ -626,9 +630,18 @@ func (s *server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/__serve/navigation" {
 		s.mu.Lock()
 		nav := struct {
-			Pages   []navigationPage
-			Watches []string
-		}{Pages: s.navigationPagesLocked(), Watches: s.watchedPrefixesLocked()}
+			Pages        []navigationPage
+			Watches      []string
+			Mounts       []string
+			MovableRoots map[string]string
+		}{Pages: s.navigationPagesLocked(), Watches: s.watchedPrefixesLocked(), MovableRoots: map[string]string{}}
+		for _, m := range s.mounts {
+			prefix := (&url.URL{Path: m.Prefix}).EscapedPath()
+			nav.Mounts = append(nav.Mounts, prefix)
+			if m.Directories["."] != nil && m.Prefix != "/" {
+				nav.MovableRoots[prefix] = url.PathEscape(filepath.Base(m.Dir)) + "/"
+			}
+		}
 		s.mu.Unlock()
 		for i, prefix := range nav.Watches {
 			nav.Watches[i] = (&url.URL{Path: prefix}).EscapedPath()

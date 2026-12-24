@@ -6,6 +6,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func renameExclusive(parent *os.File, from, to string) error {
-	return unix.RenameatxNp(int(parent.Fd()), from, int(parent.Fd()), to, unix.RENAME_EXCL)
+func renameExclusive(parent *os.File, from string, target *os.File, to string) error {
+	return unix.RenameatxNp(int(parent.Fd()), from, int(target.Fd()), to, unix.RENAME_EXCL)
 }

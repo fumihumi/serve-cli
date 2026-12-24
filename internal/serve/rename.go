@@ -20,8 +20,9 @@ var errRenameConflict = errors.New("変更先の名前または公開先はす�
 var errRenameVersion = errors.New("外部で変更されました。編集内容をコピーしてから再読み込みしてください")
 
 type renameResult struct {
-	URL     string
-	Version string `json:",omitempty"`
+	URL         string
+	Version     string   `json:",omitempty"`
+	Unpublished []string `json:",omitempty"`
 }
 
 func (s *server) renameHTTP(w http.ResponseWriter, r *http.Request) {
@@ -43,7 +44,7 @@ func (s *server) renameRequest(w http.ResponseWriter, route, name string, versio
 		http.Error(w, "有効な名前を指定してください（ファイルは HTML / Markdown / JSON / CSV / TXT / LOG）", http.StatusBadRequest)
 		return
 	}
-	result, err := s.renameItem(route, name, folder, version)
+	result, err := s.renameItem(route, name, folder, version, "")
 	switch {
 	case err == nil:
 		writeJSON(w, result)
@@ -138,17 +139,23 @@ func (move routeRename) apply(route string) string {
 	return route
 }
 
-func renameMounts(mounts []mount, source, destination string, target routeRename, folder bool, movePath func(string) string) ([]mount, map[string]routeRename, error) {
+func renameMounts(mounts []mount, owner, dest *mount, source, destination string, target routeRename, folder bool, movePath func(string) string) ([]mount, map[string]routeRename, error) {
 	nextMounts := slices.Clone(mounts)
 	moves := make(map[string]routeRename, len(mounts))
 	prefixes := make(map[string]bool, len(mounts))
+	transfer := owner != dest && source != owner.Dir
 	for i, m := range mounts {
 		next := &nextMounts[i]
 		next.Dir = movePath(m.Dir)
 		if folder && (next.Dir != m.Dir || m.Dir == source) {
 			next.Prefix = target.apply(m.Prefix)
 			moves[m.Prefix] = routeRename{m.Prefix, next.Prefix}
+		} else if transfer && m.Prefix == owner.Prefix {
+			moves[m.Prefix] = target
 		} else if rel, inside := relativeWithin(m.Dir, source); inside {
+			if _, ok := relativeWithin(m.Dir, destination); !ok {
+				return nil, nil, errRenameConflict
+			}
 			newRel, _ := filepath.Rel(m.Dir, destination)
 			move := routeRename{m.Prefix + filepath.ToSlash(rel), m.Prefix + filepath.ToSlash(newRel)}
 			if folder {
@@ -170,10 +177,15 @@ func renameMounts(mounts []mount, source, destination string, target routeRename
 		}
 		prefixes[next.Prefix] = true
 	}
+	if transfer && folder {
+		if err := transferWatches(nextMounts, owner, dest, target); err != nil {
+			return nil, nil, err
+		}
+	}
 	return nextMounts, moves, nil
 }
 
-func (s *server) renameItem(route, name string, folder bool, version *string) (renameResult, error) {
+func (s *server) renameItem(route, name string, folder bool, version *string, moveDir string) (renameResult, error) {
 	// Keep an in-flight directory scan from publishing names it saw before the move.
 	s.directoryScan.Lock()
 	defer s.directoryScan.Unlock()
@@ -190,6 +202,17 @@ func (s *server) renameItem(route, name string, folder bool, version *string) (r
 	}
 	defer parent.Close()
 	destination := filepath.Join(filepath.Dir(source), name)
+	dest := owner
+	targetParent := parent
+	if moveDir != "" {
+		dest = s.mountForRouteLocked(moveDir)
+		name = filepath.Base(source)
+		targetParent, destination, err = s.moveParentLocked(owner, dest, source, route, moveDir)
+		if err != nil {
+			return renameResult{}, err
+		}
+		defer targetParent.Close()
+	}
 	result := renameResult{}
 	if version != nil {
 		result.Version, err = renamedSourceVersion(owner, source, destination, *version)
@@ -214,12 +237,18 @@ func (s *server) renameItem(route, name string, folder bool, version *string) (r
 	}
 
 	target := routeRename{route, path.Join(path.Dir(strings.TrimSuffix(route, "/")), name)}
+	if moveDir != "" {
+		target.to = moveDir + name
+	}
 	if folder {
 		target.to += "/"
 	}
-	nextMounts, moves, err := renameMounts(s.mounts, source, destination, target, folder, movePath)
+	nextMounts, moves, err := renameMounts(s.mounts, owner, dest, source, destination, target, folder, movePath)
 	if err != nil {
 		return renameResult{}, err
+	}
+	if moveDir != "" && folder {
+		constrainMovedWatches(nextMounts, dest, target.to)
 	}
 	moveRoute := func(candidate string) string {
 		if m := s.mountForRouteLocked(candidate); m != nil {
@@ -233,6 +262,9 @@ func (s *server) renameItem(route, name string, folder bool, version *string) (r
 				p.Path = movePath(p.Path)
 				p.Root, p.MountPrefix = nextMounts[i].Dir, nextMounts[i].Prefix
 				if nextRoute := moves[m.Prefix].apply(p.Route); nextRoute != p.Route {
+					if owner != dest && m.Prefix == owner.Prefix && source != owner.Dir {
+						p.Root, p.MountPrefix = dest.Dir, dest.Prefix
+					}
 					p.Route = nextRoute
 					p.URL = fmt.Sprintf("http://localhost:%d%s", s.cfg.Port, (&url.URL{Path: nextRoute}).EscapedPath())
 				}
@@ -274,15 +306,31 @@ func (s *server) renameItem(route, name string, folder bool, version *string) (r
 			}
 		}
 	}
+	if moveDir != "" {
+		for old := range s.pages {
+			if !blockedRoute(old, route) {
+				continue
+			}
+			next := target.apply(old)
+			if !dest.publishAfterMove(next) {
+				delete(nextPages, next)
+				redirects[old] = "/"
+				result.Unpublished = append(result.Unpublished, (&url.URL{Path: old}).EscapedPath())
+			}
+		}
+	}
 	for key, p := range nextPages {
 		if nextParent, ok := redirects[p.ParentRoute]; ok {
+			if nextParent == "/" {
+				nextParent = ""
+			}
 			p.ParentRoute = nextParent
 			nextPages[key] = p
 		}
 	}
 
 	if destination != source {
-		if err := renameExclusive(parent, filepath.Base(source), name); err != nil {
+		if err := renameExclusive(parent, filepath.Base(source), targetParent, name); err != nil {
 			return renameResult{}, err
 		}
 	}
@@ -309,6 +357,9 @@ func (s *server) renameItem(route, name string, folder bool, version *string) (r
 		next := redirects[c.route]
 		if next == "" && folder && strings.HasSuffix(c.route, "/") {
 			next = moveRoute(c.route)
+			if next != c.route && len(result.Unpublished) > 0 && !hasPublishedFolder(nextPages, nextMounts, next) {
+				next = "/"
+			}
 		}
 		if next != "" && next != c.route {
 			c.redirect = (&url.URL{Path: next}).EscapedPath()

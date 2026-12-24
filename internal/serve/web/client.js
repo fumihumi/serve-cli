@@ -98,6 +98,27 @@
           content: ''; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
         }
         #collapse-folders .tree-icon { transform: rotate(180deg) translateY(-2px); }
+        #move-root, #move-hint { display: none; }
+        .moving :is(header, footer) { position: relative; }
+        .moving header > :not(#move-root), .moving footer > :not(#move-hint) { visibility: hidden; }
+        .moving :is(#move-root, #move-hint) {
+          display: flex; align-items: center; position: absolute; inset: 8px 10px;
+          padding: 6px 10px; font-size: 12px; color: var(--active-text); background: var(--active);
+          border-radius: 6px; overflow-wrap: anywhere; overflow: auto;
+        }
+        .moving #move-root { gap: 4px; padding: 0; background: transparent; align-items: stretch; }
+        #move-root > div { display: grid; place-items: center; flex: 1; padding: 2px; text-align: center; border: 1px dashed currentColor; border-radius: 6px; overflow: auto; }
+        .moving #move-hint { display: block; top: auto; min-height: 60px; max-height: 25vh; white-space: pre-wrap; }
+        .moving summary.drop-target > :is(a, button, .watch-label) { display: none; }
+        .moving summary.drop-target::after {
+          content: 'ここへ'; position: absolute; right: 8px; padding: 1px 5px;
+          border-radius: 4px; background: var(--active-text); color: var(--active); font-size: 11px;
+        }
+        .moving #move-hint.warning { border-left: 3px solid #e3a433; font-weight: 600; }
+        .moving .drag-source { opacity: .5; }
+        .moving .drop-target { outline: 2px solid #528df4; outline-offset: -2px; background: var(--active); color: var(--active-text); }
+        .moving .drop-denied { outline: 1px dashed #e56b70; outline-offset: -2px; }
+        .moving summary > * { pointer-events: none; }
         nav { overflow: auto; flex: 1; padding: 0 10px 12px; }
         ul { margin: 0; padding: 0; list-style: none; }
         li + li { margin-top: 2px; }
@@ -208,6 +229,7 @@
       </div>
       <aside id="panel" aria-label="serve のページ一覧">
         <header>
+          <div id="move-root"></div>
           <strong><a id="home" aria-label="ポータルへ戻る" title="ポータルへ戻る" target="_self">serve</a></strong>
           <span id="count"></span>
           <div id="tree-actions" role="group" aria-label="フォルダの開閉" hidden>
@@ -222,6 +244,7 @@
           <p id="empty" role="status" hidden>一致するファイルがありません</p>
         </nav>
         <footer>
+          <div id="move-hint" role="status"></div>
           <input id="filter" type="search" placeholder="検索…" aria-label="公開ファイルを絞り込む" aria-controls="page-tree" title="! 除外 · ^ 先頭一致 · カンマ AND · 空白 OR" autocomplete="off" spellcheck="false">
           <span id="hint">Ctrl+B で開閉</span>
         </footer>
@@ -897,15 +920,7 @@
             const response = await fetch(url, {method: 'POST', headers: {'X-Serve-Rename': '1'}});
             if (!response.ok) throw Error((await response.text()).trim());
             const {URL: next} = await response.json();
-            if (folder) {
-              for (const [key, open] of [...folderStates]) {
-                if (key.startsWith(path)) {
-                  folderStates.delete(key);
-                  folderStates.set(next + key.slice(path.length), open);
-                }
-              }
-              saveFolderStates();
-            }
+            if (folder) updateFolderPaths(path, next);
             redrawAfterRename = false;
             finish(false);
             if (location.pathname === path || (folder && location.pathname.startsWith(path))) {
@@ -990,7 +1005,161 @@
         });
       });
     }
+    const moveRoot = shadow.querySelector('#move-root');
+    const moveHint = shadow.querySelector('#move-hint');
+    let mounts = [];
+    let movableRoots = {};
+    let moving;
+    let moveRedraw = false;
+    function mountOf(path) {
+      return mounts.find(prefix => path.startsWith(prefix));
+    }
+    function enableMove(row, path) {
+      row.dataset.path = path;
+      const root = mountOf(path);
+      row.draggable = !!root && (root !== path || !!movableRoots[path]);
+      row.querySelector('a').draggable = false;
+    }
+    function showDestination(row) {
+      if (moving.target === row) return;
+      clearTimeout(moving.timer);
+      moving.preview?.abort();
+      moveHint.classList.remove('warning');
+      moving.target?.classList.remove('drop-target', 'drop-denied');
+      moving.target = row;
+      moving.dir = null;
+      if (!row) {
+        moveHint.textContent = moving.path.endsWith('/') ? 'フォルダの中身すべてを移動' : '移動先のフォルダにドロップ';
+        return;
+      }
+      const dir = row.dataset.path;
+      const next = dir + moving.name;
+      let error;
+      if (!mountOf(dir)) error = '公開先のフォルダを選んでください';
+      else if (next === moving.path && moving.root === mountOf(dir)) error = '現在のフォルダです';
+      else if (dir.startsWith(moving.path)) error = '自分自身や子フォルダには移動できません';
+      else if (availableRoutes.has(decodeURIComponent(next))) error = '同名のファイルがあります';
+      row.classList.add(error ? 'drop-denied' : 'drop-target');
+      moveHint.textContent = error || '移動先 → ' + decodeURIComponent(next);
+      moveHint.scrollTop = moveHint.scrollHeight;
+      if (!error) {
+        moving.dir = dir;
+        moving.preview = new AbortController();
+        previewMove(moving.path, dir, moving.preview.signal);
+      }
+      if (row.matches('summary') && !row.parentElement.open && !dir.startsWith(moving.path)) {
+        moving.timer = setTimeout(() => { row.parentElement.open = true; }, 650);
+      }
+    }
+    function endMove() {
+      if (!moving) return;
+      showDestination(null);
+      moving.source.classList.remove('drag-source');
+      moving = null;
+      panel.classList.remove('moving');
+      if (moveRedraw) {
+        moveRedraw = false;
+        renderNavigation(availablePages, availableWatches);
+      }
+    }
+    pageTree.addEventListener('dragstart', event => {
+      const source = event.target.closest('[data-path]');
+      if (!source?.draggable || renaming || moving) { event.preventDefault(); return; }
+      const path = source.dataset.path;
+      const root = mountOf(path);
+      const name = movableRoots[path] || path.match(/[^/]+\/?$/)[0];
+      moving = {source, path, root, name};
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('application/x-serve-item', path);
+      const roots = new Set([root]);
+      if (mounts.includes('/')) roots.add('/');
+      if (path === root) roots.delete(root);
+      moveRoot.replaceChildren(...Array.from(roots, dir => {
+        const zone = document.createElement('div');
+        zone.dataset.path = dir;
+        zone.textContent = '↥ 直下 ' + decodeURIComponent(dir);
+        return zone;
+      }));
+      if (!roots.size) moveRoot.textContent = '移動先のフォルダを選択';
+      showDestination(null);
+      panel.classList.add('moving');
+      source.classList.add('drag-source');
+    });
+    panel.addEventListener('dragover', event => {
+      if (!moving) return;
+      event.preventDefault();
+      showDestination(event.target.closest('summary, #move-root > div'));
+      event.dataTransfer.dropEffect = moving.dir ? 'move' : 'none';
+    });
+    panel.addEventListener('dragleave', event => {
+      if (moving && !panel.contains(event.relatedTarget)) showDestination(null);
+    });
+    pageTree.addEventListener('dragend', endMove);
+    panel.addEventListener('drop', event => {
+      if (!moving) return;
+      event.preventDefault();
+      const {path, dir, target} = moving;
+      endMove();
+      if (!dir || target !== event.target.closest('summary, #move-root > div')) return;
+      if (movableRoots[path] && !window.confirm('公開フォルダ全体を移動します。非公開のファイルも含まれます。\n移動先: ' + decodeURIComponent(dir + movableRoots[path]))) return;
+      const pending = moveItem(path, dir);
+      pendingItemActions.add(pending);
+      pending.finally(() => pendingItemActions.delete(pending));
+    });
+    async function requestMove(path, dir, preview, signal) {
+      const url = new URL(preview ? '/__serve/move-preview' : '/__serve/move', location.origin);
+      url.search = new URLSearchParams({page: decodeURIComponent(path), directory: decodeURIComponent(dir)});
+      const response = await fetch(url, {method: 'POST', headers: {'X-Serve-Move': '1'}, signal});
+      if (!response.ok) throw Error((await response.text()).trim());
+      return response.json();
+    }
+    async function previewMove(path, dir, signal) {
+      try {
+        const {Unpublished: count} = await requestMove(path, dir, true, signal);
+        if (signal.aborted || !count) return;
+        moveHint.classList.add('warning');
+        moveHint.textContent += '\n監視設定により ' + count + ' 件の公開を解除します';
+        moveHint.scrollTop = moveHint.scrollHeight;
+      } catch {
+        if (!signal.aborted) moveHint.textContent += '\n公開条件を確認できませんでした';
+      }
+    }
+    async function moveItem(path, dir) {
+      try {
+        const {URL: next, Unpublished: removed = []} = await requestMove(path, dir, false);
+        folderStates.set(dir, true);
+        updateFolderPaths(path, next);
+        if (removed.includes(location.pathname)) {
+          location.replace(new URL('/', location.origin).href);
+        } else if (removed.length && folderPrefix.startsWith(path)) {
+          // The server redirects open folder indexes to the portal if they became empty.
+          return;
+        } else if (location.pathname === path || (path.endsWith('/') && location.pathname.startsWith(path))) {
+          followRename(next + location.pathname.slice(path.length));
+        } else {
+          refreshPages();
+          notify('移動しました → ' + decodeURIComponent(next) + (removed.length ? '（' + removed.length + ' 件の公開を解除）' : ''));
+        }
+      } catch (error) {
+        notify(error.message || '移動できませんでした', true);
+      }
+    }
+    function updateFolderPaths(path, next) {
+      if (path.endsWith('/')) {
+        for (const [key, open] of [...folderStates]) {
+          if (key.startsWith(path)) {
+            folderStates.delete(key);
+            folderStates.set(next + key.slice(path.length), open);
+          }
+        }
+      }
+      saveFolderStates();
+    }
     function renderNavigation(pages, watches) {
+      if (moving) {
+        moveRedraw = true;
+        return;
+      }
       if (renaming) {
         redrawAfterRename = true;
         return;
@@ -1064,6 +1233,7 @@
           if (folder.key === folderPrefix) index.setAttribute('aria-current', 'page');
           index.addEventListener('click', event => event.stopPropagation());
           summary.append(index);
+          enableMove(summary, folder.key);
           addItemActions(summary, index, name);
           const group = document.createElement('ul');
           group.append(...children(folder));
@@ -1091,6 +1261,7 @@
           name.className = 'file-name'; name.textContent = page.Name;
           link.append(name);
           row.append(link);
+          enableMove(row, new URL(link.href).pathname);
           addItemActions(row, link, name);
           item.append(row);
           const children = linkedChildren.get(page.URL);
@@ -1138,10 +1309,12 @@
       try {
         const response = await fetch(new URL('/__serve/navigation', location.origin), {cache: 'no-store'});
         if (!response.ok) throw new Error('一覧の取得に失敗しました');
-        const {Pages: pages, Watches: watches} = await response.json();
+        const {Pages: pages, Watches: watches, Mounts: roots, MovableRoots: rootNames} = await response.json();
         if (id !== refreshID) return;
         availablePages = pages;
         availableWatches = watches;
+        movableRoots = rootNames || {};
+        mounts = (roots || []).sort((a, b) => b.length - a.length);
         availableRoutes = new Set(pages.map(page => decodeURIComponent(page.URL)));
         renderFolderIndex(pages);
         if (palette.open) renderMatches();
