@@ -41,11 +41,17 @@
           font: 14px/1.5 system-ui, sans-serif; text-align: left;
         }
         header { display: flex; align-items: center; gap: 6px; padding: 18px 12px; }
-        strong { font-size: 16px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        header strong { font-size: 16px; flex: 1 0 auto; white-space: nowrap; }
         #count { color: var(--muted); font-size: 12px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        @container serve-sidebar (max-width: 255px) {
+          #tree-actions:not([hidden]) ~ #theme { display: none; }
+        }
+        @container serve-sidebar (max-width: 210px) {
+          #count:has(+ #tree-actions:not([hidden])) { display: none; }
+        }
         @container serve-sidebar (max-width: 220px) { #theme { display: none; } }
         @container serve-sidebar (max-width: 185px) {
-          header { gap: 5px; padding-inline: 8px; }
+          header { gap: 4px; padding-inline: 5px; }
           #count { display: none; }
         }
         button {
